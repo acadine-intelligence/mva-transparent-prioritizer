@@ -57,3 +57,11 @@ The [submission report](https://github.com/acadine-intelligence/mva-transparent-
 - `docs/` contains the design and methods records.
 
 [`product.json`](product.json) records the project's scope and acceptance criteria. Contributors should read [`AGENTS.md`](AGENTS.md) before changing the software. Third-party tools and reference resources retain their own licensing and access conditions.
+
+## Paper
+
+`docs/paper/paper.md` describes the sealed runtime, the leak suite, the selection rule and its single-case result, and the audit of the official Track 1 scorer.
+
+## Licence
+
+Code is released under the MIT License (`LICENSE`). The paper in `docs/paper/` is released under Creative Commons Attribution 4.0 International (`docs/paper/LICENSE`). Neither licence covers the hackathon data, which is not in this repository.

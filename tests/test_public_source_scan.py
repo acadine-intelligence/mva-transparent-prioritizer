@@ -73,7 +73,7 @@ class PublicSourceScanTests(unittest.TestCase):
 class PublicSourceScanCommandTests(unittest.TestCase):
     def test_repository_scan_returns_content_free_status(self) -> None:
         completed = subprocess.run(
-            [sys.executable, "scripts/verify_public_tree.py"],
+            [sys.executable, "scripts/verify_public_tree.py", "--working-tree"],
             cwd=ROOT,
             check=False,
             capture_output=True,

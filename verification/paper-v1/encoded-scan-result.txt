@@ -1,0 +1,1 @@
+{"base64_shaped_runs": 268, "files_with_runs": 47, "decodes_mostly_printable": 0, "odd_length_hex_runs": 0}

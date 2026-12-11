@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import re
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from .biomedical_shapes import contains_biomedical_shape, parse_allowlist
+from .token_matcher import token_pattern
+from .git_scan import scan_files, git
 from .contract import load_contract
-from .paths import PathSecurityError, read_regular_input, validate_directory_root
+from .paths import PathSecurityError, validate_directory_root
 
 
 CONTRACT = load_contract().value
@@ -22,58 +24,49 @@ class PublicSourceScanResult:
     external_actions: int
 
 
-def scan_public_source_tree(public_root: Path) -> PublicSourceScanResult:
+def scan_public_source_tree(
+    public_root: Path, *, forbidden_values: tuple[bytes, ...] = (),
+    staged: bool = False, rev: str | None = None,
+) -> PublicSourceScanResult:
     try:
         root = validate_directory_root(public_root)
     except (OSError, PathSecurityError):
         raise ValueError("unsafe_public_tree") from None
 
-    try:
-        completed = subprocess.run(
-            ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-            cwd=root,
-            check=False,
-            capture_output=True,
-            timeout=10,
-        )
-    except (OSError, subprocess.SubprocessError):
-        raise ValueError("source_scan_unavailable") from None
-    if (
-        completed.returncode != 0
-        or completed.stderr
-        or len(completed.stdout) > SOURCE_SCAN_CONTRACT["max_git_listing_bytes"]
-    ):
-        raise ValueError("source_scan_unavailable")
+    files = scan_files(root, staged=staged, rev=rev)
+    allowlist_path = "config/public-shape-allowlist.tsv"
+    allowlist_file = next((f for f in files if f.path == allowlist_path), None)
+    if allowlist_file is not None and not staged and rev is None:
+        tracked = git(root, "ls-files", "--cached", "-z").split(b"\0")
+        if allowlist_path.encode() not in tracked:
+            raise ValueError("untracked_shape_allowlist")
+    allowed_shapes = parse_allowlist(allowlist_file.read(root)) if allowlist_file else set()
 
-    raw_paths = [item for item in completed.stdout.split(b"\0") if item]
-    if len(raw_paths) > PRIVACY_CONTRACT["max_files"] or len(set(raw_paths)) != len(raw_paths):
-        raise ValueError("scan_limit")
-
-    try:
-        relative_paths = sorted(item.decode("utf-8") for item in raw_paths)
-    except UnicodeDecodeError:
-        raise ValueError("unsafe_public_tree") from None
-
+    protected = token_pattern(forbidden_values)
     byte_count = 0
-    for relative_path in relative_paths:
+    for file in files:
+        relative_path = file.path
         _validate_public_name(relative_path)
+        for component in Path(relative_path).parts:
+            name_bytes = component.encode("utf-8")
+            if (_contains_blocked_content(name_bytes)
+                    or contains_biomedical_shape(name_bytes) or protected.search(name_bytes)):
+                raise ValueError("privacy_blocked")
         try:
-            payload = read_regular_input(
-                root,
-                relative_path,
-                max_bytes=PRIVACY_CONTRACT["max_file_bytes"],
-            )
+            payload = file.read(root)
         except PathSecurityError:
             raise ValueError("unsafe_public_tree") from None
         byte_count += len(payload)
         if byte_count > PRIVACY_CONTRACT["max_tree_bytes"]:
             raise ValueError("scan_limit")
-        if _contains_blocked_content(payload):
+        if relative_path not in allowed_shapes and contains_biomedical_shape(payload):
+            raise ValueError("privacy_blocked")
+        if _contains_blocked_content(payload) or protected.search(payload):
             raise ValueError("privacy_blocked")
 
     return PublicSourceScanResult(
         state="clear",
-        file_count=len(relative_paths),
+        file_count=len(files),
         byte_count=byte_count,
         external_actions=0,
     )

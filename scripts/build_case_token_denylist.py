@@ -82,7 +82,7 @@ def from_hgnc_responses(directory: Path) -> set[str]:
             for key in ("symbol", "alias_symbol", "prev_symbol"):
                 value = doc.get(key)
                 for item in (value if isinstance(value, list) else [value]):
-                    if item and len(str(item)) >= 3:
+                    if item:
                         tokens.add(str(item))
             for key in HGNC_ID_FIELDS:
                 value = doc.get(key)
@@ -116,8 +116,7 @@ def from_aggregate_report(path: Path) -> set[str]:
 def main() -> int:
     missing = [p for p in (INTERVAL_MAP, HGNC_DIR, AGGREGATE_REPORT) if not p.exists()]
     if missing:
-        for p in missing:
-            print(f"missing private artifact: {p.relative_to(ROOT)}", file=sys.stderr)
+        print('{"state":"failed_closed","error":"source_missing"}', file=sys.stderr)
         return 2
     tokens = (from_interval_map(INTERVAL_MAP) | from_hgnc_responses(HGNC_DIR) | from_aggregate_report(AGGREGATE_REPORT)) - ALLOW
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -127,4 +126,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        code = main()
+    except Exception:
+        print('{"state":"failed_closed","error":"source_unavailable"}', file=sys.stderr)
+        code = 2
+    raise SystemExit(code)

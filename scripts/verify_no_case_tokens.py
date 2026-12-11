@@ -1,12 +1,14 @@
 """Case-derived token gate for the public tree.
 
-The regex gate in mva_prioritizer.source_scan catches coordinates, genotypes,
-HPO terms, proband ids, secrets and machine paths. It cannot know which gene
-symbols came out of the private prioritization run, because that list is
+The source gate catches biomedical identifier shapes, secrets and machine paths.
+It cannot know which gene symbols came out of the private prioritization run, because that list is
 itself private. This gate closes that gap: a denylist of tokens is built
 locally from the private artifacts (runtime/privacy/denied-tokens.txt, which
-is gitignored and never leaves the host), and every tracked or unignored file
-is refused if it contains one of them as a whole word.
+is gitignored and never leaves the host). Selected files and path components
+are checked with the shared token matcher.
+Tokens longer than three characters also match at either edge of a longer
+identifier. Short tokens retain whole-word matching. The default scope is HEAD;
+--staged reads the index and --working-tree enables local working-file checks.
 
 The review of commit 1783250 found eleven case-derived gene symbols in a
 tracked Jev request file, copied from an ignored aggregate report. Every scan
@@ -20,26 +22,19 @@ built the list.
 from __future__ import annotations
 
 import argparse
-import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
 DEFAULT_DENYLIST = ROOT / "runtime" / "privacy" / "denied-tokens.txt"
 
 
 def load_denylist(path: Path) -> list[str]:
     tokens = [t.strip() for t in path.read_text(encoding="utf-8").splitlines()]
     return sorted({t for t in tokens if t and not t.startswith("#")})
-
-
-def tracked_and_unignored(root: Path) -> list[str]:
-    out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-        cwd=root, check=True, capture_output=True,
-    ).stdout
-    return sorted(p.decode("utf-8") for p in out.split(b"\0") if p)
 
 
 def history_blobs(root: Path) -> list[tuple[str, str]]:
@@ -67,13 +62,24 @@ def blob_bytes(root: Path, sha: str) -> bytes:
     return subprocess.run(["git", "cat-file", "-p", sha], cwd=root, check=True, capture_output=True).stdout
 
 
+class GateArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError("invalid_arguments")
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser()
+    from mva_prioritizer.token_matcher import token_pattern
+    from mva_prioritizer.git_scan import scan_files, LIMITS
+
+    ap = GateArgumentParser()
     ap.add_argument("--denylist", type=Path, default=DEFAULT_DENYLIST)
     ap.add_argument("--root", type=Path, default=ROOT, help="tree to scan (default: this checkout)")
-    ap.add_argument("--history", action="store_true",
-                    help="scan every blob reachable from any ref instead of the working tree; "
-                         "run this before the repository is made public")
+    scope = ap.add_mutually_exclusive_group()
+    scope.add_argument("--staged", action="store_true")
+    scope.add_argument("--rev")
+    scope.add_argument("--working-tree", action="store_true")
+    scope.add_argument("--history", action="store_true",
+                    help="audit reachable history separately from the release snapshot")
     args = ap.parse_args()
     root = args.root.resolve()
     if not args.denylist.is_file():
@@ -83,28 +89,30 @@ def main() -> int:
     if not tokens:
         print('{"state":"failed_closed","error":"denylist_empty"}', file=sys.stderr)
         return 2
-    rx = re.compile(rb"(?<![A-Za-z0-9_])(?:" + b"|".join(re.escape(t.encode()) for t in tokens) + rb")(?![A-Za-z0-9_])")
+    rx = token_pattern(t.encode() for t in tokens)
     hits = 0
     if args.history:
         blobs = history_blobs(root)
-        for sha, path in blobs:
-            if rx.search(blob_bytes(root, sha)):
+        for index, (sha, path) in enumerate(blobs, start=1):
+            if rx.search(blob_bytes(root, sha)) or any(rx.search(part.encode()) for part in Path(path).parts):
                 hits += 1
-                # Report the blob and path, never the token.
-                print(f"blocked: {sha[:12]} {path}", file=sys.stderr)
+                print(f"blocked: blob #{index}", file=sys.stderr)
         if hits:
             print('{"state":"failed_closed","error":"case_token_in_history","blobs":%d,"scanned":%d}' % (hits, len(blobs)), file=sys.stderr)
             return 2
         print('{"state":"clear","scope":"history","blobs":%d,"denied_tokens":%d}' % (len(blobs), len(tokens)))
         return 0
-    for rel in tracked_and_unignored(root):
-        p = root / rel
-        if not p.is_file():
-            continue
-        if rx.search(p.read_bytes()):
+    rev = args.rev if args.rev is not None else (None if args.staged or args.working_tree else "HEAD")
+    byte_count = 0
+    for index, file in enumerate(scan_files(root, staged=args.staged, rev=rev), start=1):
+        rel = file.path
+        payload = file.read(root)
+        byte_count += len(payload)
+        if byte_count > LIMITS["max_tree_bytes"]:
+            raise ValueError("scan_limit")
+        if rx.search(payload) or any(rx.search(part.encode()) for part in Path(rel).parts):
             hits += 1
-            # Report the file, never the token.
-            print(f"blocked: {rel}", file=sys.stderr)
+            print(f"blocked: file #{index}", file=sys.stderr)
     if hits:
         print('{"state":"failed_closed","error":"case_token_present","files":%d}' % hits, file=sys.stderr)
         return 2
@@ -113,4 +121,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        code = main()
+    except Exception:
+        print('{"state":"failed_closed","error":"scan_unavailable"}', file=sys.stderr)
+        code = 2
+    raise SystemExit(code)

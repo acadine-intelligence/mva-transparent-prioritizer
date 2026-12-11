@@ -60,6 +60,9 @@ def scan_public_tree(
         directory_names.sort()
         file_names.sort()
         current_path = Path(current)
+        for name in directory_names + file_names:
+            if any(value in name.encode("utf-8") for value in forbidden):
+                raise ValueError("privacy_blocked")
         for name in directory_names:
             node = current_path / name
             try:

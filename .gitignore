@@ -32,3 +32,6 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# Local synthetic verification scratch space.
+.task-tmp/

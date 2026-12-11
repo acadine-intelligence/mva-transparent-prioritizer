@@ -1,0 +1,34 @@
+# Exact paths reviewed against synthetic tests or public citations.
+docs/19-verified-public-sources.md	Public Genome Medicine citation uses volume and article number.
+tests/fixtures/exomiser_recompute_mutations/SYNG1_homalt.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_recompute_mutations/SYNG5_becomes_noncoding.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_recompute_mutations/SYNG6_survivor_at_exact_cutoff.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_recompute_mutations/SYNG6_survivor_just_above.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_recompute_mutations/drop_GENOTYPE_column.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_recompute_mutations/lower_SYNG3_survivor_freq.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_recompute_mutations/raise_SYNG2_partner_remm.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_recompute_mutations/unknown_SO_term.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_recompute_mutations/whitelist_SYNG2_partner.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/exomiser_roundtrip_variants.tsv	Synthetic Exomiser allele fixture for recomputation and mutation tests.
+tests/fixtures/leak_suite/canaries.json	Invented biomedical identifiers for adversarial privacy checks.
+tests/test_candidate_selection.py	Synthetic allele-ranking counterexamples.
+tests/test_lookup_catalog_sites.py	Synthetic catalog coordinates and breakend parsing examples.
+tests/test_public_snapshot.py	Invented biomedical identifiers for index, revision and snapshot gate regressions.
+tests/test_select_candidates.py	Synthetic transcript and HGVS export controls.
+tests/test_synthetic_journey.py	Synthetic coordinate tests forbidden receipt fields.
+verification/jev/claim-provenance/claims-1783250.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/claims-post-review-3.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/claims-post-review-4.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/claims-post-review-5.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/claims-post-review-6.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/request-1783250-2.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/request-1783250-3.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/request-post-review-3.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/request-post-review-4.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/request-post-review-5.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/jev/claim-provenance/request-post-review-6.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/reviews/1783250.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/reviews/25d0b47.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/reviews/28761f8.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/reviews/741aaad.json	Recorded synthetic allele-ranking counterexamples from local review.
+verification/reviews/c1c2c34.json	Recorded synthetic allele-ranking counterexamples from local review.
