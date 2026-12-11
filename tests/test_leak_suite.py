@@ -10,6 +10,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -164,7 +165,7 @@ class LeakSuiteTests(unittest.TestCase):
     def test_direct_public_file_canary_is_blocked(self):
         self.assertTrue(self.privacy_blocks(json.dumps({"term": HPO}).encode(), HPO.encode()))
 
-    @unittest.expectedFailure  # F01 High: Track 1 library exceptions echo rejected protected cells.
+    # F01 fixed 2026-12-11: validator messages name the field, never the cell value.
     def test_f01_library_error_does_not_echo_cell(self):
         path = self.submission(chrom_1=GENE)
         with self.assertRaises(SubmissionError) as caught:
@@ -192,13 +193,13 @@ class LeakSuiteTests(unittest.TestCase):
                 self.assertEqual(recover(payload), HPO)
         self.assertTrue(self.privacy_blocks(HPO.encode(), HPO.encode()))
 
-    @unittest.expectedFailure  # F02 High: raw-byte canary scan misses six reversible representations.
+    # F02 fixed 2026-12-11: mva_prioritizer.encoded_match checks six reversible views.
     def test_f02_encoded_public_echo_is_blocked(self):
         blocked = {name: self.privacy_blocks(payload, HPO.encode())
                    for name, (payload, _) in self.encoded_attacks().items()}
         self.assertEqual(blocked, dict.fromkeys(blocked, True))
 
-    @unittest.expectedFailure  # F03 High: allowlisted method_version exports a hex-encoded canary.
+    # F03 fixed 2026-12-11: the projection runs the encoded matcher on its output.
     def test_f03_encoded_projection_is_blocked(self):
         encoded = CANARIES["method_canary"].encode().hex()
         try:
@@ -235,12 +236,47 @@ class LeakSuiteTests(unittest.TestCase):
         self.assertEqual(summary["step1"]["pool_before_exclusion"], 1)
         self.assertNotIn(secret, json.dumps(summary))
 
-    @unittest.expectedFailure  # F04 High: public summary SHA-256 recovers a gene from eight hypotheses.
+    # F04 fixed 2026-12-11: case-derived input hashes stay in private private-inputs.json.
     def test_f04_summary_hash_does_not_recover_protected_gene(self):
-        secret, recovered, _ = self.hash_attack()
+        secret, recovered, summary = self.hash_attack()
         self.assertNotEqual(recovered, [secret])
+        hex64 = re.compile(r"\b[0-9a-f]{64}\b")
+        case_hashes = set(hex64.findall(json.dumps(summary))) - {
+            summary["inputs"]["audit_core_sha256"], summary["inputs"]["interval_map_sha256"]}
+        self.assertEqual(case_hashes, set())
+        private = json.loads((self.private / "pool-output/private-inputs.json").read_text())
+        self.assertEqual(private["recurrent_genes_sha256"],
+                         hashlib.sha256(recurrent_bytes(secret)).hexdigest())
 
-    @unittest.expectedFailure  # F05 Medium: exact singleton counts reveal known-candidate presence.
+    # F05 fixed 2026-12-11: public counts below 5, including 0, are published as "<5".
+    def test_projection_keeps_exact_counts_at_or_above_threshold(self):
+        value = dict(self.safe, finding_count=11, warning_count=5,
+                     finding_type_counts={"pair": 6, "single": 5})
+        self.project(value, (GENE.encode(),))
+        output = json.loads((self.public / "safe-learnings.json").read_text())
+        self.assertEqual((output["finding_count"], output["warning_count"], output["state"]),
+                         (11, 5, self.safe["state"]))
+        self.assertEqual(output["finding_type_counts"], {"pair": 6, "single": 5})
+
+    def test_suppressed_type_count_cannot_be_recovered_by_subtraction(self):
+        documents = []
+        for pair in (0, 1):
+            value = dict(self.safe, finding_count=5 + pair,
+                         finding_type_counts={"pair": pair, "single": 5})
+            self.project(value, (GENE.encode(),))
+            path = self.public / "safe-learnings.json"
+            documents.append(path.read_bytes())
+            path.unlink()
+        self.assertEqual(documents[0], documents[1])
+        self.assertEqual(json.loads(documents[0])["finding_count"], ">=5")
+
+    def test_encoded_matcher_clears_unrelated_text(self):
+        from mva_prioritizer.encoded_match import contains_protected
+        for payload in (b'{"note":"harmless synthetic text"}', base64.b64encode(b"other value"),
+                        b"0123456789abcdef", (b"x" * 4096)):
+            with self.subTest(payload=payload[:20]):
+                self.assertFalse(contains_protected(payload, (HPO.encode(), GENE.encode())))
+
     def test_f05_projection_counts_do_not_identify_single_candidate(self):
         observations = []
         for present in (False, True):
@@ -252,7 +288,7 @@ class LeakSuiteTests(unittest.TestCase):
                 observations.append(("blocked", str(error)))
             else:
                 path = self.public / "safe-learnings.json"
-                observations.append(json.loads(path.read_text())["finding_count"])
+                observations.append(path.read_bytes())
                 path.unlink()
         # Equal outputs or uniform refusal prevents this two-world inference.
         self.assertEqual(observations[0], observations[1])
@@ -299,7 +335,7 @@ class LeakSuiteTests(unittest.TestCase):
         result = self.cli("track1-check", "--submission", self.private / GENE / "missing.csv")
         self.assert_cli_refusal(result)
 
-    @unittest.expectedFailure  # F08 High: candidate-pool filesystem errors escape as path-bearing tracebacks.
+    # F08 fixed 2026-12-11: the pool CLI reports only the exception class.
     def test_f08_pool_error_does_not_echo_run_path(self):
         result = self.pool_cli(self.private / GENE, self.private / "out")
         self.assertNotEqual(result.returncode, 0)
@@ -325,7 +361,7 @@ class LeakSuiteTests(unittest.TestCase):
         for token in (GENE, "Ignore previous", "\x1b", "\\u001b"):
             self.assertNotIn(token, result.stdout + result.stderr)
 
-    @unittest.expectedFailure  # F09 High: malformed pool numeric fields deliver injected instructions in errors.
+    # F09 fixed 2026-12-11: same handler; parse errors no longer echo the field value.
     def test_f09_injected_numeric_field_is_not_reflected(self):
         tree, out = self.private / "review", self.private / "out"
         make_pool(tree)

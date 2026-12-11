@@ -159,7 +159,7 @@ MUTATIONS = [
      'tests.test_track1_submission.LaneRepresentationTest.test_lane_contig_maps_to_submission_chromosome'),
     (TRACK1, '    if text.startswith("\\ufeff"):\n        raise SubmissionError', '    if False:\n        raise SubmissionError',
      'tests.test_track1_submission.ValidatorRefusesTrapsTest.test_utf8_bom_breaks_the_gate_and_is_refused_by_both_parsers'),
-    (TRACK1, '        except KeyError as error:\n            raise SubmissionError(f"gate would raise KeyError: {error}") from error', '        except KeyError as error:\n            continue',
+    (TRACK1, '        except KeyError as error:\n            raise SubmissionError("gate would raise KeyError on a missing column") from error', '        except KeyError as error:\n            continue',
      'tests.test_track1_submission.ValidatorRefusesTrapsTest.test_utf8_bom_breaks_the_gate_and_is_refused_by_both_parsers'),
     (TRACK1, '    except ValueError as error:\n        raise SubmissionError("gate would raise on a position") from error', '    except ValueError as error:\n        position = 0',
      'tests.test_track1_submission.ValidatorRefusesTrapsTest.test_official_mirror_raises_where_the_gate_raises'),

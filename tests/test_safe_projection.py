@@ -52,7 +52,9 @@ class SafeProjectionTests(unittest.TestCase):
         self.assertEqual(result.output_name, "safe-learnings.json")
         output = self.public / result.output_name
         self.assertTrue(output.is_file())
-        self.assertEqual(json.loads(output.read_bytes()), self.safe_learning)
+        self.assertEqual(json.loads(output.read_bytes()), dict(
+            self.safe_learning, finding_count="<5", warning_count="<5", state="small_result",
+            finding_type_counts={"pair": "<5", "single": "<5"}))
 
     def test_rejects_an_unknown_field_without_writing_or_reflecting_it(self) -> None:
         unsafe = dict(self.safe_learning)

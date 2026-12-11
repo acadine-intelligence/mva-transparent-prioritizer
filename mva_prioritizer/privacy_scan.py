@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Iterable
 
 from .contract import load_contract
+from .encoded_match import contains_protected
 from .paths import PathSecurityError, read_regular_input, validate_directory_root
 
 
@@ -61,7 +62,7 @@ def scan_public_tree(
         file_names.sort()
         current_path = Path(current)
         for name in directory_names + file_names:
-            if any(value in name.encode("utf-8") for value in forbidden):
+            if contains_protected(name.encode("utf-8"), forbidden):
                 raise ValueError("privacy_blocked")
         for name in directory_names:
             node = current_path / name
@@ -92,7 +93,7 @@ def scan_public_tree(
             byte_count += len(payload)
             if byte_count > MAX_TREE_BYTES:
                 raise ValueError("scan_limit")
-            if any(value in payload for value in forbidden):
+            if contains_protected(payload, forbidden):
                 raise ValueError("privacy_blocked")
     return PrivacyScanResult(
         state="clear",

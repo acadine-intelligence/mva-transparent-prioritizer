@@ -592,7 +592,9 @@ class CliTests(unittest.TestCase):
                 "state": "projected",
             },
         )
-        self.assertEqual(projected_value, safe_learning)
+        self.assertEqual(projected_value, dict(
+            safe_learning, finding_count="<5", warning_count="<5", state="small_result",
+            finding_type_counts={"pair": "<5", "single": "<5"}))
         self.assertNotIn(canary, completed.stdout + completed.stderr)
 
     def test_privacy_scan_emits_counts_without_echoing_forbidden_values(self) -> None:

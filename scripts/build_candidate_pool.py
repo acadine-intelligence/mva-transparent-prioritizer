@@ -271,16 +271,23 @@ def build(review_root: Path, out_dir: Path, audit_core: Path, interval_map: Opti
         })
 
     tier_sizes = Counter(c["tier"] for c in candidates)
+    # Hashes of case-derived inputs stay private (leak-suite gap F04): a small
+    # input such as the recurrent-gene list can be recovered from its SHA-256 by
+    # hashing a few hypotheses. The public summary carries only hashes of public
+    # files (the pinned audit core and interval map).
+    private_inputs = {
+        "diagnostic_replay_sha256": sha256_file(diag_path),
+        "replay_receipt_sha256": sha256_file(replay / "receipt.json"),
+        "recurrent_genes_sha256": sha256_file(rec_path),
+        "candidate_review_sha256": sha256_file(cr_path),
+        "lane_input_vcf_sha256": sha256_file(replay / "coding" / "input.vcf"),
+    }
     summary = {
         "schema": SCHEMA, "rule": RULE, "read_only_inputs": True, "case_rows_exported": False,
         "inputs": {
-            "diagnostic_replay_sha256": sha256_file(diag_path),
-            "replay_receipt_sha256": sha256_file(replay / "receipt.json"),
-            "recurrent_genes_sha256": sha256_file(rec_path),
-            "candidate_review_sha256": sha256_file(cr_path),
             "audit_core_sha256": pins.get("audit_core.py"),
             "interval_map_sha256": interval_map_sha,
-            "lane_input_vcf_sha256": sha256_file(replay / "coding" / "input.vcf"),
+            "case_input_hashes": "private (private-inputs.json)",
         },
         "lane_passed_counts": pass_counts, "stricter_lane": stricter,
         "step1": step1,
@@ -303,6 +310,7 @@ def build(review_root: Path, out_dir: Path, audit_core: Path, interval_map: Opti
     (out_dir / "pool.json").write_text(json.dumps(
         {"schema": SCHEMA, "rule": RULE, "candidates": candidates, "dropped": drops,
          "summary": summary}, indent=1, sort_keys=True) + "\n")
+    (out_dir / "private-inputs.json").write_text(json.dumps(private_inputs, indent=1, sort_keys=True) + "\n")
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n")
     return {"summary": summary, "pool": candidates, "dropped": drops}
 
@@ -318,6 +326,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         result = build(args.review_root, args.out, args.audit_core, args.interval_map)
     except PoolError as exc:
         print(json.dumps({"state": "invalid", "error": str(exc)}))
+        return 2
+    except Exception as exc:  # noqa: BLE001 - leak-suite gaps F08 and F09
+        # Filesystem and parse errors carry private paths and input values in
+        # their messages and tracebacks. Report only the exception class.
+        print(json.dumps({"state": "invalid", "error": "unexpected_" + type(exc).__name__}))
         return 2
     print(json.dumps(result["summary"], indent=1, sort_keys=True))
     return 0

@@ -187,7 +187,7 @@ The denylist remains external to the snapshot. The isolated synthetic tests in
 `tests/test_public_snapshot.py` verify export scope, orphan history, author,
 absence of remotes, fail-closed cleanup and content-free wrapper output.
 
-F01, F02, F03, F04, F05, F08 and F09 remain unresolved expected failures. F02
+F01, F02, F03, F04, F05, F08 and F09 remain unresolved expected failures (historical: all seven were closed on 2026-12-11; see the status section at the end). F02
 (encoded public echoes), F03 (encoded projections), F04 (summary hash inference)
 and F05 (singleton count inference) can affect bytes in public files. They cannot
 be dismissed because the snapshot does not execute private tooling. F01 (Track 1
@@ -228,4 +228,5 @@ required before any public release; no commit is created in this round.
 
 - Fix rounds `529af17`, `5a1395f`, `83c744b` and `22fcde5` were committed locally and folded into one squashed public release commit. These commit IDs are not in the public history.
 - `python3 -m unittest discover -s tests`: 369 tests, 359 passed, 10 expected failures (open gaps F01 to F05, F08 and F09, plus three design-boundary cases).
+- Later the same day, a final round closed F01 to F05, F08 and F09 (`mva_prioritizer/encoded_match.py`, value-free validator messages, private case-input hashes, small-count suppression in the projection, class-only pool errors). Their tests now pass as ordinary tests. Suite: 372 tests, 369 passed, 3 expected failures (the F06, F10 and F11 design-boundary cases covered by the case-token gate).
 - The host-only real-data audit and the case-token gate described above were not run before the controlled data was deleted on 2026-12-11, and cannot run now. The release relied on the public-tree gate and an independent line-by-line review. See `docs/paper/paper.md` section 7.

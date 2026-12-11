@@ -122,14 +122,14 @@ def _variant(
     if chrom not in chromosomes:
         raise SubmissionError(
             f"line {line}: chrom_{suffix} must be one of chr1..chr22, chrX, chrY or the configured "
-            f"mitochondrial name exactly (got {chrom!r})"
+            f"mitochondrial name exactly"
         )
     if not POSITION.match(pos):
-        raise SubmissionError(f"line {line}: pos_{suffix} must be a positive integer (got {pos!r})")
+        raise SubmissionError(f"line {line}: pos_{suffix} must be a positive integer")
     if not ALLELE.match(ref):
-        raise SubmissionError(f"line {line}: ref_{suffix} must be non-empty and ACGT only (got {ref!r})")
+        raise SubmissionError(f"line {line}: ref_{suffix} must be non-empty and ACGT only")
     if not ALLELE.match(alt):
-        raise SubmissionError(f"line {line}: alt_{suffix} must be non-empty and ACGT only (got {alt!r})")
+        raise SubmissionError(f"line {line}: alt_{suffix} must be non-empty and ACGT only")
     if ref == alt:
         raise SubmissionError(f"line {line}: ref_{suffix} and alt_{suffix} are identical")
     return (chrom, int(pos), ref, alt)
@@ -172,7 +172,7 @@ def parse_submission(
             raise SubmissionError(f"line {line}: expected {len(HEADER)} columns, got {len(record)}")
         fields = dict(zip(HEADER, record))
         if fields["proband_id"] != expected_proband:
-            raise SubmissionError(f"line {line}: proband_id must be exactly {expected_proband!r}")
+            raise SubmissionError(f"line {line}: proband_id does not match the expected proband")
         first = _variant(fields, "1", line, required=True, chromosomes=chromosomes)
         second = _variant(fields, "2", line, required=False, chromosomes=chromosomes)
         variants = frozenset([first, second]) if second is not None else frozenset([first])
@@ -182,12 +182,12 @@ def parse_submission(
         try:
             epcr = float(epcr_text)
         except ValueError as error:
-            raise SubmissionError(f"line {line}: epcr must be a number in (0, 1] (got {epcr_text!r})") from error
+            raise SubmissionError(f"line {line}: epcr must be a number in (0, 1]") from error
         if math.isnan(epcr) or not (0 < epcr <= 1):
-            raise SubmissionError(f"line {line}: epcr must be in (0, 1] (got {epcr_text!r})")
+            raise SubmissionError(f"line {line}: epcr must be in (0, 1]")
         finding = fields["finding_type"]
         if finding not in FINDING_TYPES:
-            raise SubmissionError(f"line {line}: finding_type must be 'primary' or 'secondary' (got {finding!r})")
+            raise SubmissionError(f"line {line}: finding_type must be 'primary' or 'secondary'")
         notes = fields["notes"]
         if "\n" in notes or "\r" in notes:
             raise SubmissionError(f"line {line}: notes must not contain line breaks")
@@ -239,27 +239,27 @@ def parse_as_official(text: str) -> Dict[str, Submission]:
             pid = record["proband_id"].strip()
             first = _official_variant(record["chrom_1"], record["pos_1"], record["ref_1"], record["alt_1"])
         except KeyError as error:
-            raise SubmissionError(f"gate would raise KeyError: {error}") from error
+            raise SubmissionError("gate would raise KeyError on a missing column") from error
         second = _official_variant(
             record.get("chrom_2", ""), record.get("pos_2", ""), record.get("ref_2", ""), record.get("alt_2", "")
         )  # .get defaults exactly as the gate; a short row still yields None under a present column
         if first is None:
-            raise SubmissionError(f"Row missing primary variant for proband {pid}")
+            raise SubmissionError("Row missing primary variant")
         variants = frozenset([first, second]) if second else frozenset([first])
         try:
             epcr = float(record["epcr"])
         except (KeyError, TypeError, ValueError) as error:
             raise SubmissionError("gate would raise on epcr") from error
         if not (0 < epcr <= 1):
-            raise SubmissionError(f"EPCR {epcr} out of range (0,1] for proband {pid}")
+            raise SubmissionError("EPCR out of range (0,1]")
         finding = (record.get("finding_type") or "primary").strip().lower()
         if finding not in FINDING_TYPES:
-            raise SubmissionError(f"finding_type must be 'primary' or 'secondary' for proband {pid}, got '{finding}'")
+            raise SubmissionError("finding_type must be 'primary' or 'secondary'")
         by_proband.setdefault(pid, []).append((variants, epcr, finding))
     result: Dict[str, Submission] = {}
     for pid, rows in by_proband.items():
         if len(rows) > MAX_ROWS:
-            raise SubmissionError(f"Proband {pid} has {len(rows)} rows; max is {MAX_ROWS}")
+            raise SubmissionError(f"A proband has {len(rows)} rows; max is {MAX_ROWS}")
         ordered = sorted(enumerate(rows), key=lambda item: (-item[1][1], item[0]))
         result[pid] = Submission(
             pid,
@@ -349,7 +349,7 @@ def submission_to_lane_key(variant: Variant, mitochondrial_name: str = DEFAULT_M
     for lane_name, submission_name in lane_to_submission(mitochondrial_name).items():
         if submission_name == chrom:
             return (lane_name, variant[1], variant[2], variant[3])
-    raise SubmissionError(f"no lane contig for {chrom!r}")
+    raise SubmissionError("no lane contig for a submitted chromosome")
 
 
 def validate_against_lane_representation(

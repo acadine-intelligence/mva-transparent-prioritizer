@@ -8,10 +8,15 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .contract import load_contract
+from .encoded_match import contains_protected
 from .paths import read_regular_input, validate_root_pair
 
 
 METHOD_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+SMALL_COUNT_THRESHOLD = 5
+SUPPRESSED_COUNT = "<5"
+AT_LEAST_COUNT = ">=5"
+SUPPRESSED_STATE = "small_result"
 CONTRACT = load_contract().value
 SAFE_LEARNING_CONTRACT = CONTRACT["safe_learning"]
 PRIVACY_CONTRACT = CONTRACT["privacy_scan"]
@@ -68,8 +73,9 @@ def project_safe_learning(
         raise ValueError("invalid_safe_learning") from None
     _validate_safe_learning(value)
     output_bytes = (
-        json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n"
+        json.dumps(_public_view(value), ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n"
     ).encode("utf-8")
+    forbidden_values = tuple(forbidden_values)
     for forbidden in forbidden_values:
         if (
             not isinstance(forbidden, bytes)
@@ -77,8 +83,8 @@ def project_safe_learning(
             or len(forbidden) > PRIVACY_CONTRACT["max_forbidden_value_bytes"]
         ):
             raise ValueError("invalid_forbidden_value")
-        if forbidden in output_bytes:
-            raise ValueError("privacy_blocked")
+    if contains_protected(output_bytes, forbidden_values):
+        raise ValueError("privacy_blocked")
     output_name = SAFE_LEARNING_CONTRACT["output_name"]
     output_path = roots.public_root / output_name
     temporary = roots.public_root / (output_name + ".tmp")
@@ -120,6 +126,33 @@ def _validate_safe_learning(value: Any) -> None:
         or sum(type_counts.values()) != value["finding_count"]
     ):
         raise ValueError("invalid_safe_learning")
+
+
+def _public_view(value: dict[str, Any]) -> dict[str, Any]:
+    """Suppress small counts before publication (leak-suite gap F05).
+
+    An exact count of 0 or 1 tells an outsider whether one known candidate was
+    found. Counts below SMALL_COUNT_THRESHOLD, including 0, are published as the
+    same string, every finding type is always present, and a small result has one
+    shared state. Exact counts stay in the private file.
+    """
+    def count(number: int) -> int | str:
+        return number if number >= SMALL_COUNT_THRESHOLD else SUPPRESSED_COUNT
+
+    public = dict(value)
+    type_counts = {key: value["finding_type_counts"].get(key, 0)
+                   for key in SAFE_LEARNING_CONTRACT["finding_type_keys"]}
+    public["finding_type_counts"] = {key: count(number) for key, number in type_counts.items()}
+    total = value["finding_count"]
+    if total < SMALL_COUNT_THRESHOLD:
+        public["finding_count"] = SUPPRESSED_COUNT
+        public["state"] = SUPPRESSED_STATE
+    elif any(number < SMALL_COUNT_THRESHOLD for number in type_counts.values()):
+        # Secondary suppression: an exact total minus the exact type counts would
+        # reveal the suppressed one, so the total becomes a range too.
+        public["finding_count"] = AT_LEAST_COUNT
+    public["warning_count"] = count(value["warning_count"])
+    return public
 
 
 def _is_count(value: Any) -> bool:

@@ -93,7 +93,7 @@ These figures describe the evidence set and sensitivity effects. They do not mea
 
 ## Remaining steps before any release
 
-Operator review of the ten submitted rows, the two account training settings above, and explicit approval of the upload. Before the repository becomes public after the hackathon: close the four publication-blocking gaps found by the leak suite (`docs/25-leak-suite-spec.md`) and publish one scanned snapshot without historical commits. Status 2026-12-11: the leak-suite work was published as one squashed commit; F02 to F05 remain open and the host-only checks could not run after data deletion (see `docs/paper/paper.md` section 7). Controlled data deletion and its confirmation follow the organizers' 30-day rule. This packet creates no permission to upload data, contact the organizers or publish the repository.
+Operator review of the ten submitted rows, the two account training settings above, and explicit approval of the upload. Before the repository becomes public after the hackathon: close the four publication-blocking gaps found by the leak suite (`docs/25-leak-suite-spec.md`) and publish one scanned snapshot without historical commits. Status 2026-12-11: the leak-suite work was published as one squashed commit; F02 to F05 were closed later that day, and the host-only checks could not run after data deletion (see `docs/paper/paper.md` section 7). Controlled data deletion and its confirmation follow the organizers' 30-day rule. This packet creates no permission to upload data, contact the organizers or publish the repository.
 
 ## Sources
 
